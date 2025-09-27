@@ -1,0 +1,53 @@
+import java.util.concurrent.*;
+
+class GenericTask<T> implements Callable<T> {
+    private T result;
+    private int duration; // Simulated task duration in seconds
+
+    public GenericTask(T result, int duration) {
+        this.result = result;
+        this.duration = duration;
+    }
+
+    @Override
+    public T call() throws Exception {
+        System.out.println("Task started: " + result);
+        // Simulating long running task
+        for (int i = 0; i < duration; i++) {
+            Thread.sleep(1000);
+            System.out.println("Running " + result + " ... " + (i + 1) + "s");
+        }
+        return result;
+    }
+}
+
+public class TimeoutCleanupDemo {
+    public static void main(String[] args) {
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+
+        // Create a task (Generic: String result, runs for 5 seconds)
+        GenericTask<String> task = new GenericTask<>("Important Job", 5);
+        Future<String> future = executor.submit(task);
+
+        try {
+            // Wait only 3 seconds for result
+            String result = future.get(3, TimeUnit.SECONDS);
+            System.out.println("Task completed successfully with result: " + result);
+        } catch (TimeoutException e) {
+            System.out.println("Timeout reached! Cancelling the task...");
+            future.cancel(true); // Cancel task
+        } catch (Exception e) {
+            System.out.println("Task interrupted or failed: " + e.getMessage());
+        } finally {
+            executor.shutdownNow();
+            System.out.println("Executor cleaned up.");
+        }
+    }
+}
+
+Output:
+Task started: Important Job
+Running Important Job ... 1s
+Running Important Job ... 2s
+Timeout reached! Cancelling the task...
+Executor cleaned up.
